@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Study Status Tracker v2</title>
+<style>
+    body { 
+        background-color: #0a0a0a; 
+        color: #00ff00; 
+        font-family: 'Courier New', monospace; 
+        text-align: center; 
+    }
+    .container { 
+        width: 90%; 
+        max-width: 850px;
+        margin: 30px auto; 
+        padding: 30px; 
+        border: 2px solid #00ff00; 
+        border-radius: 10px; 
+        box-shadow: 0 0 15px #00ff0033;
+    }
+    .stats { 
+        display: flex; 
+        flex-wrap: wrap;
+        justify-content: space-around; 
+        font-size: 1.2em; 
+        margin: 20px 0; 
+        background: #111;
+        padding: 20px;
+        border-radius: 5px;
+    }
+    .stat-item {
+        width: 30%;
+        margin: 10px 0;
+        text-align: left;
+    }
+    .bar-container { 
+        width: 100%; 
+        border: 1px solid #00ff00; 
+        height: 25px; 
+        margin: 15px 0; 
+        background: #222;
+    }
+    .exp-bar { 
+        height: 100%; 
+        background-color: #00ff00; 
+        width: 0%; 
+        transition: width 0.8s ease-out; 
+    }
+    .mission-area {
+        background: #001a00;
+        padding: 20px;
+        border: 1px solid #00ff00;
+        margin-top: 20px;
+        border-radius: 5px;
+    }
+    .input-area {
+        background: #1a1a1a;
+        padding: 20px;
+        border: 1px dashed #00ff00;
+        margin-top: 20px;
+    }
+    input { 
+        background: #000; 
+        color: #00ff00; 
+        border: 1px solid #00ff00; 
+        padding: 8px; 
+        margin: 5px; 
+        width: 70px;
+        font-size: 1.1em;
+        text-align: center;
+    }
+    button { 
+        background: #00ff00; 
+        color: #000; 
+        font-weight: bold; 
+        font-size: 1.1em;
+        padding: 10px 20px; 
+        border: none; 
+        cursor: pointer; 
+        margin: 10px;
+        transition: transform 0.1s;
+    }
+    button:hover { background: #00cc00; }
+    button:active { transform: scale(0.95); }
+    .btn-daily { background: #ffcc00; color: #000; }
+    .btn-daily:hover { background: #e6b800; }
+    .btn-reset { background: #ff3333; color: #fff; font-size: 0.9em; margin-top: 30px;}
+    .btn-reset:hover { background: #cc0000; }
+</style>
+</head>
+<body onload="loadData()">
+    <div class="container">
+        <h1>PLAYER STATUS</h1>
+        <h2>LEVEL: <span id="level" style="font-size: 1.5em; color: #fff;">1</span></h2>
+        <p>TOTAL EXP: <span id="exp">0</span> / NEXT LEVEL: <span id="next-exp">100</span></p>
+        
+        <div class="bar-container">
+            <div id="exp-bar" class="exp-bar"></div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-item">⚔️ 論理力 (数学): <span id="stat-math">10</span></div>
+            <div class="stat-item">👁️ 洞察力 (物理): <span id="stat-physics">10</span></div>
+            <div class="stat-item">🧪 知識量 (化学): <span id="stat-chem">10</span></div>
+            <div class="stat-item">🗣️ 語学力 (英語): <span id="stat-eng">10</span></div>
+            <div class="stat-item">📖 読解力 (国語): <span id="stat-jap">10</span></div>
+        </div>
+
+        <div class="mission-area">
+            <h3>★ DAILY MISSIONS (特別ボーナス)</h3>
+            <p>※通常1分=10EXPのところ、デイリーは1分=20EXP換算</p>
+            <button class="btn-daily" onclick="logDaily('teppeki')">鉄壁 40分 (EXP +800)</button>
+            <button class="btn-daily" onclick="logDaily('kakushiri')">英語 確シリ 30分 (EXP +600)</button>
+        </div>
+
+        <div class="input-area">
+            <h3>▶ QUEST REPORT (通常学習の入力: 分)</h3>
+            <p>※物理・化学は1分=15EXP (1.5倍ブースト中)</p>
+            <label>数学: <input type="number" id="input-math" value="0" min="0"></label>
+            <label>物理: <input type="number" id="input-physics" value="0" min="0"></label>
+            <label>化学: <input type="number" id="input-chem" value="0" min="0"></label>
+            <label>英語: <input type="number" id="input-eng" value="0" min="0"></label>
+            <label>国語: <input type="number" id="input-jap" value="0" min="0"></label><br>
+            <button onclick="logStudy()">記録する (LOG STUDY)</button>
+        </div>
+
+        <button class="btn-reset" onclick="resetData()">セーブデータをリセット</button>
+    </div>
+
+    <script>
+        // 初期データ
+        let totalExp = 0;
+        let level = 1;
+        let stats = { math: 10, physics: 10, chem: 10, eng: 10, jap: 10 };
+
+        // データのセーブとロード
+        function saveData() {
+            const data = { totalExp, level, stats };
+            localStorage.setItem('studyGameData', JSON.stringify(data));
+        }
+
+        function loadData() {
+            const savedData = localStorage.getItem('studyGameData');
+            if (savedData) {
+                const parsed = JSON.parse(savedData);
+                totalExp = parsed.totalExp || 0;
+                level = parsed.level || 1;
+                stats = parsed.stats || { math: 10, physics: 10, chem: 10, eng: 10, jap: 10 };
+            }
+            updateUI();
+        }
+
+        function resetData() {
+            if(confirm("本当にデータを初期化しますか？(レベルが1に戻ります)")) {
+                localStorage.removeItem('studyGameData');
+                totalExp = 0; level = 1;
+                stats = { math: 10, physics: 10, chem: 10, eng: 10, jap: 10 };
+                updateUI();
+            }
+        }
+
+        // デイリーミッションの処理
+        function logDaily(type) {
+            let gainedExp = 0;
+            let addedStats = { math: 0, physics: 0, chem: 0, eng: 0, jap: 0 };
+
+            if (type === 'teppeki') {
+                gainedExp = 800; // 40分 × 20EXP
+                addedStats.eng = 4; // ステータスも+4
+                alert("デイリーミッション「鉄壁」完了！\nEXP +800 / 語学力 +4");
+            } else if (type === 'kakushiri') {
+                gainedExp = 600; // 30分 × 20EXP
+                addedStats.eng = 3; // ステータスも+3
+                alert("デイリーミッション「英語 確シリ」完了！\nEXP +600 / 語学力 +3");
+            }
+
+            applyGains(gainedExp, addedStats);
+        }
+
+        // 通常学習の処理
+        function logStudy() {
+            const m = parseInt(document.getElementById('input-math').value) || 0;
+            const p = parseInt(document.getElementById('input-physics').value) || 0;
+            const c = parseInt(document.getElementById('input-chem').value) || 0;
+            const e = parseInt(document.getElementById('input-eng').value) || 0;
+            const j = parseInt(document.getElementById('input-jap').value) || 0;
+
+            // 経験値計算 (数学・英語・国語 = 10倍、 物理・化学 = 15倍)
+            const gainedExp = (m * 10) + (e * 10) + (j * 10) + (p * 15) + (c * 15);
+            
+            if (gainedExp === 0) return;
+
+            // ステータス上昇計算 (10分につき+1)
+            const addedStats = {
+                math: Math.floor(m / 10),
+                physics: Math.floor(p / 10),
+                chem: Math.floor(c / 10),
+                eng: Math.floor(e / 10),
+                jap: Math.floor(j / 10)
+            };
+
+            applyGains(gainedExp, addedStats);
+
+            // 入力欄リセット
+            document.getElementById('input-math').value = 0;
+            document.getElementById('input-physics').value = 0;
+            document.getElementById('input-chem').value = 0;
+            document.getElementById('input-eng').value = 0;
+            document.getElementById('input-jap').value = 0;
+        }
+
+        // 経験値・ステータス反映の共通処理
+        function applyGains(exp, sAdd) {
+            totalExp += exp;
+            stats.math += sAdd.math;
+            stats.physics += sAdd.physics;
+            stats.chem += sAdd.chem;
+            stats.eng += sAdd.eng;
+            stats.jap += sAdd.jap;
+
+            // レベルアップ計算 (二次関数的に必要経験値が増加)
+            const oldLevel = level;
+            level = Math.floor(Math.sqrt(totalExp / 100)) + 1;
+
+            if (level > oldLevel) {
+                alert(`LEVEL UP! [ Lv.${oldLevel} → Lv.${level} ]\n新しい領域に到達しました。`);
+            }
+
+            saveData(); // セーブ
+            updateUI(); // 画面更新
+        }
+
+        // 画面の表示更新
+        function updateUI() {
+            const currentLevelBaseExp = Math.pow(level - 1, 2) * 100;
+            const nextLevelExp = Math.pow(level, 2) * 100;
+            const expForCurrentLevel = totalExp - currentLevelBaseExp;
+            const expNeededForNext = nextLevelExp - currentLevelBaseExp;
+            const expPercentage = (expForCurrentLevel / expNeededForNext) * 100;
+
+            document.getElementById('level').innerText = level;
+            document.getElementById('exp').innerText = totalExp;
+            document.getElementById('next-exp').innerText = nextLevelExp;
+            document.getElementById('exp-bar').style.width = expPercentage + "%";
+            
+            document.getElementById('stat-math').innerText = stats.math;
+            document.getElementById('stat-physics').innerText = stats.physics;
+            document.getElementById('stat-chem').innerText = stats.chem;
+            document.getElementById('stat-eng').innerText = stats.eng;
+            document.getElementById('stat-jap').innerText = stats.jap;
+        }
+    </script>
+</body>
+</html>
